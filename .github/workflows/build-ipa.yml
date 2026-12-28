@@ -1,0 +1,106 @@
+========================================================================
+ 3105 - CODIGO QUE GERA A IPA NO GITHUB ACTIONS
+========================================================================
+
+COMO USAR:
+  1. Suba o projeto para o seu repositorio no GitHub (a pasta
+     3105-1.1.1 inteira, incluindo a pasta .github).
+  2. No GitHub, va em Settings -> Actions e confirme que os
+     workflows estao ativados.
+  3. Rode o build de duas formas:
+       a) Manual: aba Actions -> Build IPA -> Run workflow
+       b) Automatico: push na branch main, ou crie uma tag v1.0
+  4. Ao terminar, baixe a IPA em Actions -> Build IPA ->
+     Artifacts -> 3105-ipa (arquivo 3105.ipa).
+     Com tag v*, a IPA tambem vai anexada na Release.
+  5. A IPA sai SEM assinatura. Para instalar no iPhone, assine
+     com o seu certificado enterprise / provedor de assinatura
+     (Sidestore/AltStore NAO sao suportados por este projeto).
+
+ATENCAO - onde colar no GitHub:
+  O codigo abaixo vai para o arquivo:
+      .github/workflows/build-ipa.yml
+  (o nome do arquivo precisa ser exatamente esse).
+
+------------------------------------------------------------------------
+name: Build IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+    tags: [ "v*" ]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-ipa-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: 3105 Release
+    runs-on: macos-15
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Show Xcode version
+        run: xcodebuild -version && xcodebuild -showsdks | grep -i iphoneos
+
+      - name: Build (unsigned)
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project ThreeOneOSFive.xcodeproj \
+            -scheme 3105 \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGN_ENTITLEMENTS="" \
+            build | tee build.log | tail -n 200
+
+      - name: Package IPA
+        run: |
+          set -euo pipefail
+          APP="build/Build/Products/Release-iphoneos/3105.app"
+          test -d "$APP"
+          # Bundled function packages must ship inside the .app
+          test -f "$APP/HS_ALTO.3105"
+          test -f "$APP/HS_PESCOCO_ALTO.3105"
+          rm -rf Payload 3105.ipa
+          mkdir Payload
+          cp -R "$APP" Payload/
+          zip -qry 3105.ipa Payload
+          ls -la 3105.ipa
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: 3105-ipa
+          path: 3105.ipa
+          if-no-files-found: error
+
+      - name: Upload build log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: build.log
+          if-no-files-found: ignore
+
+      - name: Attach IPA to release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || \
+            gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --generate-notes
+          gh release upload "$GITHUB_REF_NAME" 3105.ipa --clobber
