@@ -1,28 +1,3 @@
-========================================================================
- 3105 - CODIGO QUE GERA A IPA NO GITHUB ACTIONS
-========================================================================
-
-COMO USAR:
-  1. Suba o projeto para o seu repositorio no GitHub (a pasta
-     3105-1.1.1 inteira, incluindo a pasta .github).
-  2. No GitHub, va em Settings -> Actions e confirme que os
-     workflows estao ativados.
-  3. Rode o build de duas formas:
-       a) Manual: aba Actions -> Build IPA -> Run workflow
-       b) Automatico: push na branch main, ou crie uma tag v1.0
-  4. Ao terminar, baixe a IPA em Actions -> Build IPA ->
-     Artifacts -> 3105-ipa (arquivo 3105.ipa).
-     Com tag v*, a IPA tambem vai anexada na Release.
-  5. A IPA sai SEM assinatura. Para instalar no iPhone, assine
-     com o seu certificado enterprise / provedor de assinatura
-     (Sidestore/AltStore NAO sao suportados por este projeto).
-
-ATENCAO - onde colar no GitHub:
-  O codigo abaixo vai para o arquivo:
-      .github/workflows/build-ipa.yml
-  (o nome do arquivo precisa ser exatamente esse).
-
-------------------------------------------------------------------------
 name: Build IPA
 
 on:
